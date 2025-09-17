@@ -1,5 +1,6 @@
 ﻿using MauiAppTempoAgora.Models;
 using Newtonsoft.Json.Linq;
+using System.Net;
 
 namespace MauiAppTempoAgora.Services
 {
@@ -14,14 +15,21 @@ namespace MauiAppTempoAgora.Services
             string url = $"https://api.openweathermap.org/data/2.5/weather?" +
                          $"q={cidade}&units=metric&appid={chave}";
 
-            using (HttpClient client = new HttpClient())
+            try
             {
-                HttpResponseMessage resp = await client.GetAsync(url);
-
-                if(resp.IsSuccessStatusCode)
+                using (HttpClient client = new HttpClient())
                 {
-                    string json = await resp.Content.ReadAsStringAsync();
+                    HttpResponseMessage resp = await client.GetAsync(url);
 
+                    if (!resp.IsSuccessStatusCode)
+                    {
+                        if (resp.StatusCode == HttpStatusCode.NotFound)
+                            throw new Exception("Cidade não encontrada. Verifique o nome e tente novamente.");
+
+                        throw new Exception("Erro ao obter dados da previsão.");
+                    }
+
+                    string json = await resp.Content.ReadAsStringAsync();
                     var rascunho = JObject.Parse(json);
 
                     DateTime time = new();
@@ -40,9 +48,13 @@ namespace MauiAppTempoAgora.Services
                         visibility = (int)rascunho["visibility"],
                         sunrise = sunrise.ToString(),
                         sunset = sunset.ToString(),
-                    }; // Fecha obj do Tempo.
-                } // Fecha if se o status do servidor foi de sucesso
-            } // fecha laço using
+                    };
+                }
+            }
+            catch (HttpRequestException)
+            {
+                throw new Exception("Sem conexão com a internet. Verifique sua rede e tente novamente.");
+            }
 
             return t;
         }
